@@ -1,12 +1,12 @@
 # TimetableManager
 
-TimetableManager 是以 Java 撰寫的終端機課表管理程式。使用者輸入學號和姓名後，可以手動新增課程、依課號退選，以及查看按星期與節次排列的課表及總學分。新增課程時，程式會先檢查是否與已選課程衝堂。
+TimetableManager 是以 Java 撰寫的終端機課表管理程式。一次執行可用學號建立與切換多位學生。每位學生可以手動新增課程、依課號退選，以及查看按星期與節次排列的課表及總學分。新增課程時，程式會檢查是否與目前學生的已選課程衝堂。
 
 ## 1. 類別關係
 
 ```mermaid
 classDiagram
-    Main ..> Student : 建立學生與呼叫加退選
+    Main ..> Student : 依學號建立與切換學生
     Main ..> Course : 建立與顯示課程
     Main ..> CourseTypes : 將輸入轉為必修或選修
     Main ..> Schedule : 讀取課程清單
@@ -21,7 +21,7 @@ classDiagram
 
 | 類別 | 負責的工作 | 原始碼 |
 | --- | --- | --- |
-| `Main` | 讀取資料、操作選單、排序與顯示課表 | [Main.java](Main.java) |
+| `Main` | 依學號管理多位學生，操作選單並排序與顯示目前的課表 | [Main.java](Main.java) |
 | `Student` | 保存學生資料和個人課表，提供加退選及學分合計 | [Student.java](Student.java) |
 | `Schedule` | 管理已選課程，執行衝堂檢查與依課號移除 | [Schedule.java](Schedule.java) |
 | `Course` | 保存課號、課名、教師、教室、學分、時段與必選修類型 | [Course.java](Course.java) |
@@ -34,7 +34,8 @@ classDiagram
 
 | 方法 | 內容 |
 | --- | --- |
-| `main(String[] args)` | 用 `Scanner` 讀取學號與姓名並建立 `Student`，再以迴圈和 `switch` 處理選單。選項 `1` 加選、`2` 退選、`3` 查看課表、`0` 離開。讀到輸入結束時也會結束程式。 |
+| `main(String[] args)` | 用 `Scanner` 讀取輸入，以 `LinkedHashMap<String, Student>` 依學號保存學生，再以迴圈和 `switch` 處理選單。選項 `1` 加選、`2` 退選、`3` 查看課表、`4` 切換或新增學生、`0` 離開。讀到輸入結束時也會結束程式。 |
+| `selectStudent(Scanner input, Map<String, Student> students)` | 依建立順序列出已建立的學生。輸入既有學號時取得原本的 `Student`，輸入新學號時再讀取姓名並建立獨立課表。 |
 | `readCourse(Scanner input)` | 依序讀取課號、課名、教師、教室、學分、上課日、起訖節次和必選修類型，再建立 `Course`。教師及教室可留空。 |
 | `printSchedule(Student student)` | 複製課程清單，再依星期、起始節次排序。逐筆顯示課程資料，最後顯示 `Student.getTotalCredits()` 算出的總學分。 |
 | `readLine()`、`readRequired()`、`readInt()` | 分別負責讀取一整行並去除前後空白、要求必填欄位，以及檢查整數格式與範圍。有誤時會要求重填該欄。 |
@@ -88,7 +89,7 @@ dayOfWeek == other.dayOfWeek
 
 ## 3. 報告時可以追蹤的執行流程
 
-1. **建立學生。** `Main.main()` 讀入學號與姓名後建立 `Student`。學生建構子會同時建立自己的 `Schedule`。
+1. **選擇學生。** `Main.selectStudent()` 依學號查找學生。新學號需要輸入姓名，由 `Student` 建構子建立個人 `Schedule`。選單 `4` 可以切回既有學生或新增另一位學生。
 2. **加選課程。** `Main.readCourse()` 讀取資料並建立 `Course`，而 `Course` 建構子會建立對應的 `TimeSlot`。接著 `Student.addCourse()` 呼叫 `Schedule.addCourse()`，逐一用 `TimeSlot.overlaps()` 檢查，通過才加入課表。
 3. **查看課表。** `Main.printSchedule()` 取得目前的課程清單，排序、顯示每門課，並呼叫 `Student.getTotalCredits()` 顯示總學分。
 4. **退選課程。** `Main` 讀入課號，再由 `Student.removeCourse()` 呼叫 `Schedule.removeCourse()`。下次查看課表時，清單與總學分都會反映退選結果。
@@ -104,7 +105,7 @@ javac -encoding UTF-8 Main.java
 java Main
 ```
 
-先輸入任意學號和姓名，再用下列資料操作。教師與教室可按 Enter 略過。
+先輸入學號 `S001` 和姓名「王小明」，再用下列資料操作。教師與教室可按 Enter 略過。
 
 | 操作 | 課號與課名 | 學分 | 星期、起訖節次 | 類型 | 預期結果 |
 | --- | --- | --- | --- | --- | --- |
@@ -114,6 +115,11 @@ java Main
 | `3` 查看 | | | | | 顯示 `CS101`、`CS201`，總學分為 `5` |
 | `2` 退選 | `CS101` | | | | 移除 `CS101` |
 | `3` 查看 | | | | | 只顯示 `CS201`，總學分為 `2` |
-| `0` 離開 | | | | | 結束程式 |
 
-主程式每次執行管理一位學生，資料保存在記憶體中，離開後會清除。每筆 `Course` 對應一個上課時段。
+接著可以示範不同學生的課表彼此獨立。
+
+1. 輸入 `4`，以新學號 `S002` 和姓名「李小華」建立第二位學生。輸入 `3` 會看到空課表，總學分為 `0`。
+2. 為 `S002` 加選星期二同一時段的 `CS201`，可以成功加選。接著退選 `S002` 的 `CS201`。
+3. 輸入 `4` 並輸入 `S001`，再用 `3` 查看王小明的課表。`CS201` 仍在，總學分仍為 `2`。輸入 `0` 離開程式。
+
+學生和課表資料保存在記憶體中，離開程式後會清除。每筆 `Course` 對應一個上課時段。
