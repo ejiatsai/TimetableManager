@@ -6,18 +6,101 @@ TimetableManager 是以 Java 撰寫的終端機課表管理程式。一次執行
 
 ```mermaid
 classDiagram
-    Main ..> Student : 依學號建立與切換學生
+    direction TB
+
+    class Main {
+        +main(String[] args) void$
+        -selectStudent(Scanner input, Map students) Student$
+        -readCourse(Scanner input) Course$
+        -printSchedule(Student student) void$
+        -readLine(Scanner input, String prompt) String$
+        -readRequired(Scanner input, String prompt) String$
+        -readInt(Scanner input, String prompt, int min, int max) int$
+    }
+
+    class Student {
+        -String studentID
+        -String name
+        -Schedule schedule
+        +Student(String studentID, String name)
+        +getStudentID() String
+        +getName() String
+        +getSchedule() Schedule
+        +addCourse(Course course) void
+        +removeCourse(String courseID) void
+        +getTotalCredits() int
+    }
+
+    class Schedule {
+        -List~Course~ courses
+        +overlaps(Course course) boolean
+        +addCourse(Course c) void
+        +removeCourse(String courseID) void
+        +getCourses() List~Course~
+    }
+
+    class Course {
+        -String courseID
+        -String name
+        -String teacher
+        -String classroom
+        -int credit
+        -TimeSlot timeSlot
+        -CourseTypes courseTypes
+        +Course(String, String, String, String, int, int, int, int, CourseTypes)
+        +getCourseID() String
+        +getName() String
+        +getTeacher() String
+        +getClassroom() String
+        +getCredit() int
+        +getTimeSlot() TimeSlot
+        +getDayOfWeek() int
+        +getStartPeriod() int
+        +getEndPeriod() int
+        +getCourseType() CourseTypes
+        +getCourseTypeLabel() String
+    }
+
+    class TimeSlot {
+        -int dayOfWeek
+        -int startPeriod
+        -int endPeriod
+        +TimeSlot(int dayOfWeek, int startPeriod, int endPeriod)
+        +getDayOfWeek() int
+        +getStartPeriod() int
+        +getEndPeriod() int
+        +overlaps(TimeSlot other) boolean
+    }
+
+    class CourseTypes {
+        <<enumeration>>
+        REQUIRED
+        ELECTIVE
+        -String label
+        -CourseTypes(String label)
+        +getLabel() String
+    }
+
+    Main ..> Student : 依學號建立與切換
+    Main ..> Schedule : 讀取課表
     Main ..> Course : 建立與顯示課程
-    Main ..> CourseTypes : 將輸入轉為必修或選修
-    Main ..> Schedule : 讀取課程清單
-    Student "1" *-- "1" Schedule : 持有個人課表
-    Schedule o-- "0..*" Course : 保存已選課程
-    Schedule ..> TimeSlot : 比較上課時段
-    Course "1" *-- "1" TimeSlot : 持有上課時段
-    Course --> CourseTypes : 保存課程類型
+    Main ..> CourseTypes : 解析必選修選項
+    Student "0..1" *-- "1" Schedule : 建立個人課表
+    Student ..> Course : 傳入課程與讀取學分
+    Schedule "0..*" o-- "0..*" Course : 收納已選課程
+    Schedule ..> TimeSlot : 判斷時段重疊
+    Course "0..1" *-- "1" TimeSlot : 建立上課時段
+    Course "0..*" --> "1" CourseTypes : 記錄必修或選修
 ```
 
-圖中的實心菱形表示物件在建構時建立並持有另一個物件，例如 `Student` 建立自己的 `Schedule`。空心菱形表示 `Schedule` 收納由外部傳入的 `Course`。虛線箭頭表示某個類別會使用另一個類別，例如 `Schedule` 呼叫 `TimeSlot.overlaps()` 判斷衝堂。
+類別框列出欄位、建構子和方法。`+` 表示 `public`，`-` 表示 `private`，帶底線的方法是 `static`。`Main` 用來管理學生的 `Map<String, Student>` 是 `main()` 的區域變數，因此圖中透過依賴箭頭呈現 `Main` 對 `Student` 的使用。
+
+| 圖示 | 在本程式中的含義 |
+| --- | --- |
+| 實心菱形（組合） | 每個 `Student` 建立並持有一份 `Schedule`，每個 `Course` 建立並持有一個 `TimeSlot`。`Schedule` 與 `TimeSlot` 也能獨立建立，因此擁有者那端標示 `0..1`。 |
+| 空心菱形（聚合） | 一份 `Schedule` 可以收納零到多筆 `Course`。`Course` 由呼叫方建立，也可以傳給不同的課表。 |
+| 實線箭頭（關聯） | 每門課持有一個 `CourseTypes` 列舉值，同一個列舉值可以供多門課使用。 |
+| 虛線箭頭（依賴） | 箭頭起點會使用指向的類別。例如 `Student` 透過 `Course.getCredit()` 加總學分，`Schedule` 透過 `TimeSlot.overlaps()` 檢查衝堂。 |
 
 | 類別 | 負責的工作 | 原始碼 |
 | --- | --- | --- |
